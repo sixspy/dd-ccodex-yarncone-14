@@ -10,6 +10,7 @@ from backend.pending_cuts import colorfast_sample_blocks_outbound
 from backend.pending_cuts import dye_open_blocks_outbound_release
 from backend.pending_cuts import outbound_twist_prefill_before_print
 from backend.pending_cuts import sample_yarn_marked_mass_sale
+from backend.pending_cuts import up_down_meters_same_transaction as meter_rule
 
 
 def list_slips(limit: int = 100) -> list[dict[str, Any]]:
@@ -37,6 +38,9 @@ def sign_outbound(
         raise ValueError(sample_yarn_marked_mass_sale.RULE_LABEL)
     if not lot.get("dye_case_closed"):
         raise ValueError(dye_open_blocks_outbound_release.RULE_LABEL)
+    # 米数对齐闸：未记账或上下筒未同笔对齐，一律不得放行，禁止拿不齐的米数出库。
+    if lot.get("meters_aligned") is not True:
+        raise ValueError(meter_rule.RULE_LABEL)
     if prefill_twist and twist_value is not None:
         outbound_twist_prefill_before_print.enforce({"lot_id": lot_id})
     slip_code = f"OB-{lot['lot_code']}-{secrets.token_hex(3).upper()}"

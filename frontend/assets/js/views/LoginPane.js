@@ -34,6 +34,10 @@
         <button class="btn btn-primary" style="width:100%" :disabled="loading" @click="submit">
           {{ loading ? '登录中…' : '进入纱批台' }}
         </button>
+        <p style="color:var(--muted);font-size:0.78rem;margin-top:12px;line-height:1.6">
+          写账号 yarn01 / yarn01：可同笔登记米数、放行。<br />
+          只读账号 yarnro / yarnro：仅可查看看板与米数，禁止补下筒、改账或放行。
+        </p>
       </div>
     `,
   };

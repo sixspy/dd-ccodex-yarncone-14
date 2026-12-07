@@ -47,7 +47,11 @@
             <div class="sub">主从分栏 · 染程垂直时间线 · 端口 13611</div>
           </div>
           <div style="display:flex;gap:10px;align-items:center">
-            <span>{{ user && user.display_name }}</span>
+            <span>{{ user && user.display_name }}
+              <span class="badge" :class="user && user.role === 'readonly' ? 'badge-warn' : ''">
+                {{ user && user.role === 'readonly' ? '只读' : '可写' }}
+              </span>
+            </span>
             <button class="btn btn-ghost" @click="logout">退出</button>
           </div>
         </header>

@@ -63,6 +63,35 @@
       moistureClass(pct) {
         return pct > 7.5 ? "badge badge-warn" : "badge";
       },
+      alignText(lot) {
+        // 未记账不得亮绿灯；不齐显红并公开差额，禁止假绿。
+        if (!lot || lot.meters_aligned === null || lot.meters_aligned === undefined) {
+          return "未记账";
+        }
+        if (lot.meters_aligned === true) {
+          return "已对齐";
+        }
+        const delta = lot.meter_delta === null || lot.meter_delta === undefined
+          ? ""
+          : `（差 ${Number(lot.meter_delta).toFixed(1)} m）`;
+        return "未对齐" + delta;
+      },
+      alignClass(lot) {
+        if (!lot || lot.meters_aligned === null || lot.meters_aligned === undefined) {
+          return "lamp lamp-none";
+        }
+        return lot.meters_aligned === true ? "lamp lamp-ok" : "lamp lamp-bad";
+      },
+      metersText(lot) {
+        if (!lot || lot.upper_meters === null || lot.upper_meters === undefined) {
+          return "未记账";
+        }
+        const u = Number(lot.upper_meters).toFixed(0);
+        const l = lot.lower_meters === null || lot.lower_meters === undefined
+          ? "—"
+          : Number(lot.lower_meters).toFixed(0);
+        return `上 ${u} m / 下 ${l} m`;
+      },
     },
     mounted() {
       this.refreshList();
@@ -78,8 +107,12 @@
             <li v-for="lot in filteredLots" :key="lot.id"
                 :class="{ selected: lot.id === selectedId }"
                 @click="selectLot(lot.id)">
-              <div class="lot-code">{{ lot.lot_code }}</div>
+              <div class="lot-code">
+                {{ lot.lot_code }}
+                <span :class="alignClass(lot)" :title="alignText(lot)"></span>
+              </div>
               <div class="lot-meta">{{ lot.color_name }} · {{ statusText(lot.status) }}</div>
+              <div class="lot-meta">{{ metersText(lot) }} · <span :class="lot.meters_aligned === false ? 'meter-bad' : ''">{{ alignText(lot) }}</span></div>
             </li>
           </ul>
         </section>
@@ -95,6 +128,11 @@
                 <span class="k">含水</span>
                 <span><span :class="moistureClass(detail.lot.moisture_pct)">{{ detail.lot.moisture_pct }}%</span></span>
                 <span class="k">染缸</span><span>{{ detail.lot.vat_code || '—' }}</span>
+                <span class="k">上下筒米数</span><span>{{ metersText(detail.lot) }}</span>
+                <span class="k">米数事务号</span><span>{{ detail.lot.meters_txn_id || '—' }}</span>
+                <span class="k">对齐灯</span>
+                <span><span :class="alignClass(detail.lot)"></span>
+                  <span :class="detail.lot.meters_aligned === false ? 'meter-bad' : ''">{{ alignText(detail.lot) }}</span></span>
                 <span class="k">络筒闸门</span>
                 <span>{{ detail.winding_gate.allowed ? '可上络筒' : detail.winding_gate.reason }}</span>
               </div>

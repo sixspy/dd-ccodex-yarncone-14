@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from backend.auth import require_user
+from backend.auth import require_user, require_writer
 from backend.tension import service as tension_svc
 
 router = APIRouter(prefix="/api/tension", tags=["tension"])
@@ -32,7 +32,7 @@ def lot_readings(lot_id: int, _user=Depends(require_user)):
 
 
 @router.post("/readings")
-def post_reading(body: ReadingBody, _user=Depends(require_user)):
+def post_reading(body: ReadingBody, _user=Depends(require_writer)):
     try:
         return tension_svc.record_reading(
             body.lot_id,

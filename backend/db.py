@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
     password TEXT NOT NULL,
-    display_name TEXT NOT NULL
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'writer'
 );
 
 CREATE TABLE IF NOT EXISTS yarn_lots (
@@ -35,6 +36,23 @@ CREATE TABLE IF NOT EXISTS yarn_lots (
     status TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+-- 影子差额账：每次上下筒对账尝试各留一套，与正式米数对物理隔离。
+-- aligned=0 即对不齐的废笔，promoted 始终为 0；只有同笔对齐才允许原子升正。
+CREATE TABLE IF NOT EXISTS meter_reconciliations (
+    id INTEGER PRIMARY KEY,
+    lot_id INTEGER NOT NULL,
+    txn_id TEXT NOT NULL,
+    upper_meters REAL NOT NULL,
+    lower_meters REAL NOT NULL,
+    delta_meters REAL NOT NULL,
+    aligned INTEGER NOT NULL,
+    promoted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (lot_id) REFERENCES yarn_lots(id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_meter_reconcile_lot ON meter_reconciliations(lot_id);
 
 CREATE TABLE IF NOT EXISTS dye_timeline (
     id INTEGER PRIMARY KEY,
@@ -80,9 +98,10 @@ CREATE TABLE IF NOT EXISTS outbound_slips (
 
 
 def _connect(path: Path | None = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(path or db_path(), check_same_thread=False)
+    conn = sqlite3.connect(path or db_path(), check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=30000")
     return conn
 
 
@@ -102,6 +121,17 @@ def session(path: Path | None = None) -> Iterator[sqlite3.Connection]:
 def init_db(path: Path | None = None) -> None:
     with session(path) as conn:
         conn.executescript(_SCHEMA)
+        _migrate(conn)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """对旧库做幂等补列/补表，避免 IF NOT EXISTS 跳过既有表结构。"""
+    user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if "role" not in user_cols:
+        conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'writer'")
+    lot_cols = {row["name"] for row in conn.execute("PRAGMA table_info(yarn_lots)").fetchall()}
+    if lot_cols and "meters_txn_id" not in lot_cols:
+        conn.execute("ALTER TABLE yarn_lots ADD COLUMN meters_txn_id TEXT")
 
 
 def utc_now() -> str:

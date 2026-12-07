@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from backend.auth import require_user
+from backend.auth import require_user, require_writer
 from backend.outbound import service as outbound_svc
 
 router = APIRouter(prefix="/api/outbound", tags=["outbound"])
@@ -27,7 +27,7 @@ def get_slips(_user=Depends(require_user)):
 
 
 @router.post("/sign")
-def post_sign(body: SignBody, _user=Depends(require_user)):
+def post_sign(body: SignBody, _user=Depends(require_writer)):
     actor = _user.get("display_name", "操作员")
     try:
         return outbound_svc.sign_outbound(
@@ -43,7 +43,7 @@ def post_sign(body: SignBody, _user=Depends(require_user)):
 
 
 @router.post("/print-twist")
-def post_print_twist(body: PrintTwistBody, _user=Depends(require_user)):
+def post_print_twist(body: PrintTwistBody, _user=Depends(require_writer)):
     try:
         return outbound_svc.print_twist_on_slip(body.slip_code, body.twist_value)
     except ValueError as exc:

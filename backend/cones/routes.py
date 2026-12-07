@@ -4,8 +4,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from backend.auth import require_user
+from backend.auth import require_user, require_writer
 from backend.cones import service as cone_svc
+from backend.pending_cuts import up_down_meters_same_transaction as meter_rule
 
 router = APIRouter(prefix="/api/cones", tags=["cones"])
 
@@ -14,6 +15,11 @@ class MetersBody(BaseModel):
     upper_meters: float = Field(gt=0)
     lower_meters: float = Field(gt=0)
     bobbin_aligned: bool = True
+
+
+class SingleHeadBody(BaseModel):
+    upper_meters: float | None = Field(default=None, gt=0)
+    lower_meters: float | None = Field(default=None, gt=0)
 
 
 class TwistBody(BaseModel):
@@ -61,7 +67,7 @@ def cone_timeline(lot_id: int, _user=Depends(require_user)):
 
 
 @router.post("/{lot_id}/meters")
-def post_meters(lot_id: int, body: MetersBody, request: Request, _user=Depends(require_user)):
+def post_meters(lot_id: int, body: MetersBody, request: Request, _user=Depends(require_writer)):
     user = require_user(request)
     try:
         return cone_svc.record_winding_meters(
@@ -71,8 +77,23 @@ def post_meters(lot_id: int, body: MetersBody, request: Request, _user=Depends(r
             bobbin_aligned=body.bobbin_aligned,
             actor=user["display_name"],
         )
+    except meter_rule.MeterAlignmentError as exc:
+        # 对不齐：对账失败、整笔记废，正式米数对零增（影子账已独立留痕）。
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{lot_id}/meters/upper")
+def post_upper_only(lot_id: int, body: SingleHeadBody, _user=Depends(require_writer)):
+    # 硬闸：上筒米数不得脱离下筒单独成笔，禁止两人各写一头。
+    raise HTTPException(status_code=400, detail=meter_rule.SPLIT_HEAD_LABEL)
+
+
+@router.post("/{lot_id}/meters/lower")
+def post_lower_only(lot_id: int, body: SingleHeadBody, _user=Depends(require_writer)):
+    # 只读账号在依赖层已被 403 拦下；写账号同样禁止单头补下筒。
+    raise HTTPException(status_code=400, detail=meter_rule.SPLIT_HEAD_LABEL)
 
 
 @router.patch("/{lot_id}/twist")

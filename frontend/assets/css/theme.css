@@ -327,3 +327,26 @@ table.data th {
     grid-template-columns: 1fr;
   }
 }
+/* 上下筒米数对齐灯：红=未对齐（披露差额），绿=同笔已对齐，灰=未记账（禁止假绿） */
+.lamp {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+.lamp-ok {
+  background: var(--ok);
+}
+.lamp-bad {
+  background: var(--danger);
+}
+.lamp-none {
+  background: var(--cream-200);
+}
+.meter-bad {
+  color: var(--danger);
+  font-weight: 600;
+}
